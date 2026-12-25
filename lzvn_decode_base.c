@@ -425,6 +425,7 @@ copy_literal_and_match:
   //  and destination pointers by the number of literal bytes.
   PTR_LEN_INC(dst_ptr, dst_len, L);
   PTR_LEN_INC(src_ptr, src_len, L);
+check_match_distance:
   //  Check if the match distance is valid; matches must not reference
   //  bytes that preceed the start of the output buffer, nor can the match
   //  distance be zero.
@@ -449,19 +450,19 @@ copy_match:
     //  the match, but this is OK because we know we have a safety bound
     //  away from the end of the destination buffer.
     for (size_t i = 0; i < M; i += 8)
-      store8(&dst_ptr[i], load8(&dst_ptr[i - D]));
+      store8(&dst_ptr[i], load8(&(dst_ptr - D)[i]));
   } else if (M <= dst_len) {
     //  Either the match distance is too small, or we are too close to
     //  the end of the buffer to safely use eight byte copies. Fall back
     //  on a simple byte-by-byte implementation.
     for (size_t i = 0; i < M; ++i)
-      dst_ptr[i] = dst_ptr[i - D];
+      dst_ptr[i] = (dst_ptr - D)[i];
   } else {
     // Destination truncated: fill DST, and store partial match
 
     // Copy partial match
     for (size_t i = 0; i < dst_len; ++i)
-      dst_ptr[i] = dst_ptr[i - D];
+      dst_ptr[i] = (dst_ptr - D)[i];
     // Save state
     state->src = src_ptr;
     state->dst = dst_ptr + dst_len;
@@ -515,7 +516,7 @@ sml_m:
     return; // source truncated
   M = (size_t)extract(opc, 0, 4);
   PTR_LEN_INC(src_ptr, src_len, opc_len);
-  goto copy_match;
+  goto check_match_distance;
 
 lrg_m:
 #if !HAVE_LABELS_AS_VALUES
@@ -532,7 +533,7 @@ lrg_m:
     return; // source truncated
   M = src_ptr[1] + 16;
   PTR_LEN_INC(src_ptr, src_len, opc_len);
-  goto copy_match;
+  goto check_match_distance;
 
 // ===============================================================
 // Opcodes representing only a literal (no match).

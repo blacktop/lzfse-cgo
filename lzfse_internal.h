@@ -111,7 +111,8 @@ LZFSE_INLINE int __builtin_ctzll(uint64_t val) {
 //  systems, this is stored in a 64-bit container to avoid extra sign-
 //  extension operations in addressing arithmetic, but the value is always
 //  representable as a 32-bit signed value in LZFSE's usage.
-#if defined(_M_AMD64) || defined(__x86_64__) || defined(__arm64__)
+#if defined(_M_AMD64) || defined(__x86_64__) || defined(__arm64__) ||            \
+    defined(__aarch64__) || defined(_M_ARM64)
 typedef int64_t lzfse_offset;
 #else
 typedef int32_t lzfse_offset;
@@ -391,6 +392,20 @@ int lzfse_encode_base(lzfse_encoder_state *s);
 int lzfse_encode_finish(lzfse_encoder_state *s);
 int lzfse_decode(lzfse_decoder_state *s);
 
+/*! @abstract Outcome of decoding a whole stream. */
+typedef struct {
+  //  LZFSE_STATUS_OK, or the LZFSE_STATUS_* code of the failure.
+  int status;
+  //  Number of bytes written to the destination buffer.
+  size_t written;
+} lzfse_decode_result;
+
+/*! @abstract Decode a whole stream, reporting why decoding stopped. */
+lzfse_decode_result lzfse_decode_buffer_status(
+    uint8_t *__restrict dst_buffer, size_t dst_size,
+    const uint8_t *__restrict src_buffer, size_t src_size,
+    void *__restrict scratch_buffer);
+
 // MARK: - LZVN encode/decode interfaces
 
 //  Minimum source buffer size for compression. Smaller buffers will not be
@@ -414,7 +429,8 @@ size_t lzvn_decode_buffer(void *__restrict dst, size_t dst_size,
                           const void *__restrict src, size_t src_size);
 
 /*! @abstract Signed offset in buffers, stored on either 32 or 64 bits. */
-#if defined(_M_AMD64) || defined(__x86_64__) || defined(__arm64__)
+#if defined(_M_AMD64) || defined(__x86_64__) || defined(__arm64__) ||            \
+    defined(__aarch64__) || defined(_M_ARM64)
 typedef int64_t lzvn_offset;
 #else
 typedef int32_t lzvn_offset;

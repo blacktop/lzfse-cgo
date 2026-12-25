@@ -26,9 +26,10 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSI
 
 size_t lzfse_decode_scratch_size() { return sizeof(lzfse_decoder_state); }
 
-size_t lzfse_decode_buffer_with_scratch(uint8_t *__restrict dst_buffer, 
-                         size_t dst_size, const uint8_t *__restrict src_buffer,
-                         size_t src_size, void *__restrict scratch_buffer) {
+lzfse_decode_result lzfse_decode_buffer_status(
+    uint8_t *__restrict dst_buffer, size_t dst_size,
+    const uint8_t *__restrict src_buffer, size_t src_size,
+    void *__restrict scratch_buffer) {
   lzfse_decoder_state *s = (lzfse_decoder_state *)scratch_buffer;
   memset(s, 0x00, sizeof(*s));
 
@@ -41,12 +42,22 @@ size_t lzfse_decode_buffer_with_scratch(uint8_t *__restrict dst_buffer,
   s->dst_end = dst_buffer + dst_size;
 
   // Decode
-  int status = lzfse_decode(s);
-  if (status == LZFSE_STATUS_DST_FULL)
+  lzfse_decode_result result;
+  result.status = lzfse_decode(s);
+  result.written = (size_t)(s->dst - dst_buffer);
+  return result;
+}
+
+size_t lzfse_decode_buffer_with_scratch(uint8_t *__restrict dst_buffer,
+                         size_t dst_size, const uint8_t *__restrict src_buffer,
+                         size_t src_size, void *__restrict scratch_buffer) {
+  lzfse_decode_result result = lzfse_decode_buffer_status(
+      dst_buffer, dst_size, src_buffer, src_size, scratch_buffer);
+  if (result.status == LZFSE_STATUS_DST_FULL)
     return dst_size;
-  if (status != LZFSE_STATUS_OK)
-    return 0;                           // failed
-  return (size_t)(s->dst - dst_buffer); // bytes written
+  if (result.status != LZFSE_STATUS_OK)
+    return 0; // failed
+  return result.written;
 }
 
 size_t lzfse_decode_buffer(uint8_t *__restrict dst_buffer, size_t dst_size,

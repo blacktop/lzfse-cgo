@@ -34,7 +34,8 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSI
 //  Select between 32/64-bit I/O streams for FSE. Note that the FSE stream
 //  size need not match the word size of the machine, but in practice you
 //  want to use 64b streams on 64b systems for better performance.
-#if defined(_M_AMD64) || defined(__x86_64__) || defined(__arm64__)
+#if defined(_M_AMD64) || defined(__x86_64__) || defined(__arm64__) ||            \
+    defined(__aarch64__) || defined(_M_ARM64)
 #define FSE_IOSTREAM_64 1
 #else
 #define FSE_IOSTREAM_64 0
@@ -362,6 +363,12 @@ FSE_INLINE int fse_in_checked_flush64(fse_in_stream64 *s, const uint8_t **pbuf,
                                       const uint8_t *buf_start) {
   //  Get number of bits to add to bring us into the desired range.
   fse_bit_count nbits = (63 - s->accum_nbits) & -8;
+
+  // With no bits to add, *pbuf can be 7 bytes before the end of the payload, so
+  // an 8-byte load would read past it.
+  if (nbits == 0)
+    return 0; // OK
+
   //  Convert bits to bytes and decrement buffer address, then load new data.
   const uint8_t *buf = (*pbuf) - (nbits >> 3);
   if (buf < buf_start) {

@@ -217,8 +217,9 @@ static int lzfse_decode_lmd(lzfse_decoder_state *s) {
   ExecuteMatch:
     //  Error if D is out of range, so that we avoid passing through
     //  uninitialized data or accesssing memory out of the destination
-    //  buffer.
-    if ((uint32_t)D > dst + L - s->dst_begin)
+    //  buffer. D is negative while the block has no previous distance; cast to
+    //  unsigned, it would look valid once 4 GB of output precede the match.
+    if (D < 0 || D > dst - s->dst_begin + L)
       return LZFSE_STATUS_ERROR;
 
     if (L + M <= remaining_bytes) {
@@ -238,7 +239,7 @@ static int lzfse_decode_lmd(lzfse_decoder_state *s) {
         copy(dst, dst - D, M);
       else
         for (size_t i = 0; i < M; i++)
-          dst[i] = dst[i - D];
+          dst[i] = (dst - D)[i];
       dst += M;
     }
 
@@ -278,7 +279,7 @@ static int lzfse_decode_lmd(lzfse_decoder_state *s) {
       //  the buffer is full.
       if (M <= remaining_bytes) {
         for (size_t i = 0; i < M; i++)
-          dst[i] = dst[i - D];
+          dst[i] = (dst - D)[i];
         dst += M;
         remaining_bytes -= M;
         M = 0;
@@ -292,7 +293,7 @@ static int lzfse_decode_lmd(lzfse_decoder_state *s) {
                  // But we still set M = 0, to maintain the post-condition.
       } else {
         for (size_t i = 0; i < remaining_bytes; i++)
-          dst[i] = dst[i - D];
+          dst[i] = (dst - D)[i];
         dst += remaining_bytes;
         M -= remaining_bytes;
       DestinationBufferIsFull:
@@ -610,13 +611,16 @@ int lzfse_decode(lzfse_decoder_state *s) {
         break;
       } // block done
 
-      // Check for invalid state
-      if (bs->n_payload_bytes == 0 || bs->n_raw_bytes == 0 ||
-          dstate.end_of_stream)
-        return LZFSE_STATUS_ERROR;
+      // DST is the limit only if it is full with both payload and output left.
+      if (bs->n_payload_bytes != 0 && bs->n_raw_bytes != 0 &&
+          !dstate.end_of_stream && s->dst >= s->dst_end)
+        return LZFSE_STATUS_DST_FULL;
 
-      // Here, block is not done and state is valid, so we need more space in dst.
-      return LZFSE_STATUS_DST_FULL;
+      // Otherwise the payload was cut short, or it is invalid.
+      if (!dstate.end_of_stream &&
+          (size_t)(s->src_end - s->src) < bs->n_payload_bytes)
+        return LZFSE_STATUS_SRC_EMPTY;
+      return LZFSE_STATUS_ERROR;
     }
 
     default:

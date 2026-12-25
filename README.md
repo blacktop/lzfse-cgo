@@ -18,6 +18,7 @@ go get github.com/blacktop/lzfse-cgo
 
 ```golang
 import (
+    "fmt"
     "log"
     "os"
 
@@ -31,11 +32,14 @@ func main() {
         log.Fatal(fmt.Errorf("failed to read compressed file: %v", err))
     }
 
-    decompressed = lzfse.DecodeBuffer(dat)
+    decompressed, err := lzfse.Decode(dat)
+    if err != nil {
+        log.Fatal(fmt.Errorf("failed to decompress file: %v", err))
+    }
 
     err = os.WriteFile("decoded.file", decompressed, 0644)
     if err != nil {
-        log.Fatal(fmt.Errorf("failed to decompress file: %v", err))
+        log.Fatal(fmt.Errorf("failed to write decompressed file: %v", err))
     }
 }
 ```
